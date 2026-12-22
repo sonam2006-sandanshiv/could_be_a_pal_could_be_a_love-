@@ -1,0 +1,4 @@
+.env
+pal_memory.sqlite3
+conversation.json
+__pycache__/
