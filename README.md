@@ -8,7 +8,7 @@ reliable place to keep what you share.
 - The pal may save details it judges important from things you shared.
 - It should tell you when it saves a memory.
 - It should treat interpretations as guesses, not facts you stated.
-- You should be able to review, correct, search, and delete memories.
+- You s hould be able to review, correct, search, and delete memories.
 
 ## Current structure
 
