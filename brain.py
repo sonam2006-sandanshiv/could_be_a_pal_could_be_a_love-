@@ -1,38 +1,57 @@
 
-
 import unittest
 import tempfile
 from pathlib import Path
 
 from memory import MemoryStore
-from brain import Brain, WorkingMemory, words
+from brain import Brain, WorkingMemory
 
 
 class TestWorkingMemory(unittest.TestCase):
 
+    def setUp(self):
+        self.wm = WorkingMemory(capacity=3)
+
     def test_capacity_limit(self):
-        wm = WorkingMemory(capacity=3)
-
         for i in range(5):
-            wm.add("user", f"Message {i}")
+            self.wm.add("user", f"Message {i}")
 
-        self.assertEqual(len(wm), 3)
-        self.assertEqual(wm.get()[0]["content"], "Message 2")
+        self.assertEqual(len(self.wm), 3)
+        self.assertEqual(self.wm.get()[0]["content"], "Message 2")
 
     def test_clear_memory(self):
-        wm = WorkingMemory()
-        wm.add("user", "Hello")
+        self.wm.add("user", "Hello")
+        self.wm.clear()
 
-        wm.clear()
+        self.assertEqual(len(self.wm), 0)
 
-        self.assertEqual(len(wm), 0)
+    def test_empty_memory(self):
+        self.assertEqual(self.wm.get(), [])
+
+    def test_message_order(self):
+        self.wm.add("user", "First")
+        self.wm.add("assistant", "Second")
+        self.wm.add("user", "Third")
+
+        messages = self.wm.get()
+
+        self.assertEqual(messages[0]["content"], "First")
+        self.assertEqual(messages[-1]["content"], "Third")
+
+    def test_capacity_one(self):
+        wm = WorkingMemory(capacity=1)
+
+        wm.add("user", "Old message")
+        wm.add("user", "New message")
+
+        self.assertEqual(len(wm), 1)
+        self.assertEqual(wm.get()[0]["content"], "New message")
 
 
 class TestBrain(unittest.TestCase):
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
-
         db_path = Path(self.temp_dir.name) / "test.sqlite3"
 
         self.store = MemoryStore(db_path)
@@ -58,6 +77,22 @@ class TestBrain(unittest.TestCase):
         self.assertIn("score", results[0])
         self.assertIn("matched_words", results[0])
 
+    def test_recall_returns_relevant_results(self):
+        results = self.brain.recall("AI projects")
+
+        self.assertTrue(results)
+        self.assertIn("AI", results[0]["text"])
+
+    def test_recall_empty_query(self):
+        results = self.brain.recall("")
+
+        self.assertIsInstance(results, list)
+
+    def test_recall_unrelated_query(self):
+        results = self.brain.recall("Quantum physics")
+
+        self.assertIsInstance(results, list)
+
     def test_consolidation(self):
         saved = self.brain.consolidate([
             "I am learning Java.",
@@ -66,6 +101,19 @@ class TestBrain(unittest.TestCase):
 
         self.assertEqual(len(saved), 1)
         self.assertEqual(saved[0], "I am learning Java.")
+
+    def test_consolidation_empty_input(self):
+        saved = self.brain.consolidate([])
+
+        self.assertEqual(saved, [])
+
+    def test_consolidation_duplicate_input(self):
+        saved = self.brain.consolidate([
+            "I am learning Java.",
+            "I am learning Java."
+        ])
+
+        self.assertLessEqual(len(saved), 1)
 
     def test_attention(self):
         results = self.brain.attend(
@@ -76,6 +124,36 @@ class TestBrain(unittest.TestCase):
         self.assertEqual(results[0]["role"], "developer")
         self.assertEqual(results[-1]["role"], "user")
 
+    def test_attention_preserves_conversation(self):
+        conversation = [
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi!"}
+        ]
+
+        results = self.brain.attend(
+            "Tell me about Python",
+            conversation
+        )
+
+        self.assertTrue(results)
+        self.assertEqual(results[-2:], conversation)
+
+    def test_attention_empty_conversation(self):
+        results = self.brain.attend(
+            "What do you remember about me?",
+            []
+        )
+
+        self.assertIsInstance(results, list)
+
+    def test_memory_isolation(self):
+        self.store.remember("I like machine learning.")
+
+        results = self.brain.recall("machine learning")
+
+        self.assertTrue(results)
+        self.assertIn("machine learning", results[0]["text"].lower())
+
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
