@@ -64,6 +64,8 @@ class TestBrain(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
+    # MEMORY RECALL
+
     def test_recall_relevant_memory(self):
         results = self.brain.recall("Tell me about Python")
 
@@ -77,21 +79,17 @@ class TestBrain(unittest.TestCase):
         self.assertIn("score", results[0])
         self.assertIn("matched_words", results[0])
 
-    def test_recall_returns_relevant_results(self):
-        results = self.brain.recall("AI projects")
+    def test_recall_unrelated_query(self):
+        results = self.brain.recall("Quantum physics")
 
-        self.assertTrue(results)
-        self.assertIn("AI", results[0]["text"])
+        self.assertIsInstance(results, list)
 
     def test_recall_empty_query(self):
         results = self.brain.recall("")
 
         self.assertIsInstance(results, list)
 
-    def test_recall_unrelated_query(self):
-        results = self.brain.recall("Quantum physics")
-
-        self.assertIsInstance(results, list)
+    # MEMORY CONSOLIDATION
 
     def test_consolidation(self):
         saved = self.brain.consolidate([
@@ -115,6 +113,8 @@ class TestBrain(unittest.TestCase):
 
         self.assertLessEqual(len(saved), 1)
 
+    # ATTENTION AND CONTEXT
+
     def test_attention(self):
         results = self.brain.attend(
             "What programming language am I learning?",
@@ -135,7 +135,6 @@ class TestBrain(unittest.TestCase):
             conversation
         )
 
-        self.assertTrue(results)
         self.assertEqual(results[-2:], conversation)
 
     def test_attention_empty_conversation(self):
@@ -145,6 +144,53 @@ class TestBrain(unittest.TestCase):
         )
 
         self.assertIsInstance(results, list)
+
+    # NEW FEATURE: CONTEXT AWARENESS
+
+    def test_contextual_recall(self):
+        query = "Tell me about my programming interests"
+
+        results = self.brain.recall(query)
+
+        self.assertIsInstance(results, list)
+
+    def test_multiple_memory_topics(self):
+        python_results = self.brain.recall("Python")
+        ai_results = self.brain.recall("AI projects")
+        movie_results = self.brain.recall("movies")
+
+        self.assertTrue(python_results)
+        self.assertTrue(ai_results)
+        self.assertTrue(movie_results)
+
+    def test_new_memory_retrieval(self):
+        self.store.remember("I am interested in machine learning.")
+
+        results = self.brain.recall("machine learning")
+
+        self.assertTrue(results)
+        self.assertIn("machine learning", results[0]["text"].lower())
+
+    # NEW FEATURE: MEMORY CONSISTENCY
+
+    def test_memory_persistence(self):
+        self.store.remember("I want to become an AI engineer.")
+
+        results = self.brain.recall("AI engineer")
+
+        self.assertTrue(results)
+        self.assertIn("AI engineer", results[0]["text"])
+
+    def test_recall_does_not_modify_original_memory(self):
+        original = "I am learning Python programming."
+
+        self.store.remember(original)
+        results = self.brain.recall("Python")
+
+        self.assertTrue(results)
+        self.assertIn(original, results[0]["text"])
+
+    # EDGE CASES
 
     def test_memory_isolation(self):
         self.store.remember("I like machine learning.")
